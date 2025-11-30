@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shapeshifter Chess</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <style>
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -1000px 0; }
+            100% { background-position: 1000px 0; }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Rajdhani', -webkit-system, system-ui, 'Segoe UI', sans-serif;
+            background:
+                linear-gradient(0deg, rgba(10, 132, 255, 0.01) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(10, 132, 255, 0.01) 1px, transparent 1px),
+                #0a0a0a;
+            background-size: 50px 50px, 50px 50px, 100% 100%;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: #f5f5f7;
+        }
+
+        .container {
+            background: rgba(15, 25, 35, 0.6);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            padding: 40px;
+            box-shadow:
+                0 8px 32px rgba(0, 0, 0, 0.6),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            max-width: 750px;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 8px;
+            font-size: 2.8em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #0a84ff 0%, #64d2ff 50%, #0a84ff 100%);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: shimmer 3s linear infinite;
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #a8b5c7;
+            margin-bottom: 24px;
+            font-size: 0.9em;
+            font-weight: 400;
+            letter-spacing: 1px;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding: 18px 24px;
+            background: rgba(10, 132, 255, 0.08);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(10, 132, 255, 0.2);
+            border-radius: 0;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        .turn-indicator {
+            font-size: 1.05em;
+            font-weight: 700;
+            color: #f5f5f7;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        .reset-btn {
+            background: rgba(10, 132, 255, 0.15);
+            color: #64d2ff;
+            border: 1px solid rgba(10, 132, 255, 0.3);
+            padding: 10px 24px;
+            border-radius: 0;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.85em;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        .reset-btn:hover {
+            background: rgba(10, 132, 255, 0.25);
+            border-color: rgba(10, 132, 255, 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
+        }
+
+        .reset-btn:active {
+            transform: translateY(0);
+        }
+
+        #chessCanvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 0;
+            box-shadow:
+                0 8px 32px rgba(0, 0, 0, 0.6),
+                0 0 0 1px rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        #chessCanvas:hover {
+            transform: scale(1.005);
+        }
+
+        .rules {
+            margin-top: 24px;
+            padding: 20px 24px;
+            background: rgba(15, 25, 35, 0.5);
+            backdrop-filter: blur(10px);
+            border-radius: 0;
+            border: 1px solid rgba(10, 132, 255, 0.15);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+        }
+
+        .rules h3 {
+            color: #0a84ff;
+            margin-bottom: 14px;
+            font-size: 1.1em;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        .rules p {
+            color: #a8b5c7;
+            line-height: 1.7;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+            letter-spacing: 0.3px;
+        }
+
+        .rules strong {
+            color: #64d2ff;
+            font-weight: 700;
+        }
+
+        /* Multiplayer Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: rgba(15, 25, 35, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(10, 132, 255, 0.3);
+            border-radius: 4px;
+            padding: 40px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+        }
+
+        .modal-content h2 {
+            color: #0a84ff;
+            margin-bottom: 24px;
+            font-size: 1.8em;
+            text-align: center;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .modal-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .modal-btn {
+            background: rgba(10, 132, 255, 0.15);
+            color: #64d2ff;
+            border: 1px solid rgba(10, 132, 255, 0.3);
+            padding: 16px 24px;
+            border-radius: 0;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.95em;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+        }
+
+        .modal-btn:hover {
+            background: rgba(10, 132, 255, 0.25);
+            border-color: rgba(10, 132, 255, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .modal-input {
+            background: rgba(10, 132, 255, 0.08);
+            border: 1px solid rgba(10, 132, 255, 0.2);
+            border-radius: 0;
+            padding: 14px 18px;
+            color: #f5f5f7;
+            font-size: 1em;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-align: center;
+            text-transform: uppercase;
+            width: 100%;
+            margin-bottom: 16px;
+        }
+
+        .modal-input::placeholder {
+            color: rgba(168, 181, 199, 0.5);
+        }
+
+        .modal-input:focus {
+            outline: none;
+            border-color: rgba(10, 132, 255, 0.5);
+            background: rgba(10, 132, 255, 0.12);
+        }
+
+        .game-code-display {
+            background: rgba(10, 132, 255, 0.15);
+            border: 2px solid rgba(10, 132, 255, 0.4);
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 16px;
+            border-radius: 0;
+        }
+
+        .game-code-display .code {
+            font-size: 2em;
+            font-weight: 700;
+            color: #64d2ff;
+            letter-spacing: 4px;
+            margin: 8px 0;
+        }
+
+        .game-code-display .label {
+            font-size: 0.85em;
+            color: #a8b5c7;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .waiting {
+            text-align: center;
+            color: #a8b5c7;
+            margin: 16px 0;
+            font-size: 0.95em;
+        }
+
+        .waiting::after {
+            content: '...';
+            animation: pulse 1.5s infinite;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 24px;
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+
+            #chessCanvas {
+                max-width: 100%;
+                height: auto;
+            }
+
+            .info-panel {
+                flex-direction: column;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Multiplayer Modal -->
+    <div class="modal" id="multiplayerModal">
+        <div class="modal-content">
+            <div id="menuScreen">
+                <h2>Multiplayer</h2>
+                <div class="modal-buttons">
+                    <button class="modal-btn" onclick="createGame()">Create Game</button>
+                    <button class="modal-btn" onclick="showJoinScreen()">Join Game</button>
+                    <button class="modal-btn" onclick="closeModal()">Cancel</button>
+                </div>
+            </div>
+
+            <div id="createScreen" style="display: none;">
+                <h2>Create Game</h2>
+                <div class="game-code-display">
+                    <div class="label">Share this code</div>
+                    <div class="code" id="gameCode">----</div>
+                </div>
+                <div class="waiting" id="waitingText">Waiting for opponent</div>
+                <button class="modal-btn" onclick="cancelGame()">Cancel</button>
+            </div>
+
+            <div id="joinScreen" style="display: none;">
+                <h2>Join Game</h2>
+                <input type="text" class="modal-input" id="joinCodeInput" placeholder="Enter Code" maxlength="4">
+                <div class="modal-buttons">
+                    <button class="modal-btn" onclick="joinGame()">Join</button>
+                    <button class="modal-btn" onclick="backToMenu()">Back</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h1>Shapeshifter Chess</h1>
+        <p class="subtitle">Capturing pieces transforms you into what you captured</p>
+        
+        <div class="info-panel">
+            <div class="turn-indicator" id="turnIndicator">White's Turn</div>
+            <div style="display: flex; gap: 12px;">
+                <button class="reset-btn" onclick="openMultiplayerModal()">Multiplayer</button>
+                <button class="reset-btn" onclick="resetGame()">New Game</button>
+            </div>
+        </div>
+
+        <canvas id="chessCanvas" width="640" height="640"></canvas>
+
+        <div class="rules">
+            <h3>How to Play</h3>
+            <p><strong>Movement:</strong> Click a piece to select it, then click a highlighted square to move.</p>
+            <p><strong>Shapeshifter Rule:</strong> When you capture an opponent's piece, your piece transforms into the type of piece it captured (keeping its color).</p>
+            <p><strong>Example:</strong> If your white bishop captures a black knight, it becomes a white knight and moves like a knight from then on.</p>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBpqn8dN1wTLfks34HG5cELTbImav38TXg",
+            authDomain: "shapeshifterchess.firebaseapp.com",
+            databaseURL: "https://shapeshifterchess-default-rtdb.firebaseio.com",
+            projectId: "shapeshifterchess",
+            storageBucket: "shapeshifterchess.firebasestorage.app",
+            messagingSenderId: "158948802816",
+            appId: "1:158948802816:web:9057aae98ea7e46a6333e5",
+            measurementId: "G-EPQ2JBVQGH"
+        };
+
+        // Initialize Firebase
+        let database = null;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            database = firebase.database();
+        } catch (error) {
+            console.log('Firebase initialization (will use local mode):', error.message);
+        }
+
+        // Multiplayer state
+        let isMultiplayer = false;
+        let gameId = null;
+        let playerColor = null;
+        let gameRef = null;
+
+        const canvas = document.getElementById('chessCanvas');
+        const ctx = canvas.getContext('2d');
+        const BOARD_SIZE = 8;
+        const SQUARE_SIZE = canvas.width / BOARD_SIZE;
+
+        // Piece types
+        const PIECES = {
+            PAWN: 'pawn',
+            ROOK: 'rook',
+            KNIGHT: 'knight',
+            BISHOP: 'bishop',
+            QUEEN: 'queen',
+            KING: 'king'
+        };
+
+        const COLORS = {
+            WHITE: 'white',
+            BLACK: 'black'
+        };
+
+        // Unicode chess symbols
+        const PIECE_SYMBOLS = {
+            white: {
+                pawn: '♙',
+                rook: '♖',
+                knight: '♘',
+                bishop: '♗',
+                queen: '♕',
+                king: '♔'
+            },
+            black: {
+                pawn: '♟',
+                rook: '♜',
+                knight: '♞',
+                bishop: '♝',
+                queen: '♛',
+                king: '♚'
+            }
+        };
+
+        // Game state
+        let board = [];
+        let currentTurn = COLORS.WHITE;
+        let selectedPiece = null;
+        let legalMoves = [];
+
+        // Piece class
+        class Piece {
+            constructor(type, color, row, col) {
+                this.type = type;
+                this.color = color;
+                this.row = row;
+                this.col = col;
+                this.hasMoved = false;
+            }
+
+            clone() {
+                const piece = new Piece(this.type, this.color, this.row, this.col);
+                piece.hasMoved = this.hasMoved;
+                return piece;
+            }
+        }
+
+        // Initialize the board
+        function initBoard() {
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(null));
+            
+            // Set up black pieces
+            board[0][0] = new Piece(PIECES.ROOK, COLORS.BLACK, 0, 0);
+            board[0][1] = new Piece(PIECES.KNIGHT, COLORS.BLACK, 0, 1);
+            board[0][2] = new Piece(PIECES.BISHOP, COLORS.BLACK, 0, 2);
+            board[0][3] = new Piece(PIECES.QUEEN, COLORS.BLACK, 0, 3);
+            board[0][4] = new Piece(PIECES.KING, COLORS.BLACK, 0, 4);
+            board[0][5] = new Piece(PIECES.BISHOP, COLORS.BLACK, 0, 5);
+            board[0][6] = new Piece(PIECES.KNIGHT, COLORS.BLACK, 0, 6);
+            board[0][7] = new Piece(PIECES.ROOK, COLORS.BLACK, 0, 7);
+            
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                board[1][i] = new Piece(PIECES.PAWN, COLORS.BLACK, 1, i);
+            }
+            
+            // Set up white pieces
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                board[6][i] = new Piece(PIECES.PAWN, COLORS.WHITE, 6, i);
+            }
+            
+            board[7][0] = new Piece(PIECES.ROOK, COLORS.WHITE, 7, 0);
+            board[7][1] = new Piece(PIECES.KNIGHT, COLORS.WHITE, 7, 1);
+            board[7][2] = new Piece(PIECES.BISHOP, COLORS.WHITE, 7, 2);
+            board[7][3] = new Piece(PIECES.QUEEN, COLORS.WHITE, 7, 3);
+            board[7][4] = new Piece(PIECES.KING, COLORS.WHITE, 7, 4);
+            board[7][5] = new Piece(PIECES.BISHOP, COLORS.WHITE, 7, 5);
+            board[7][6] = new Piece(PIECES.KNIGHT, COLORS.WHITE, 7, 6);
+            board[7][7] = new Piece(PIECES.ROOK, COLORS.WHITE, 7, 7);
+            
+            currentTurn = COLORS.WHITE;
+            selectedPiece = null;
+            legalMoves = [];
+        }
+
+        // Draw the board
+        function drawBoard() {
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const isLight = (row + col) % 2 === 0;
+                    // Modern dark color scheme
+                    ctx.fillStyle = isLight ? '#1c1c1e' : '#0a0a0a';
+                    ctx.fillRect(col * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE);
+
+                    // Subtle grid lines for tech aesthetic
+                    ctx.strokeStyle = 'rgba(10, 132, 255, 0.08)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(col * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE);
+                }
+            }
+
+            // Highlight selected piece with blue glow
+            if (selectedPiece) {
+                ctx.fillStyle = 'rgba(10, 132, 255, 0.25)';
+                ctx.fillRect(
+                    selectedPiece.col * SQUARE_SIZE,
+                    selectedPiece.row * SQUARE_SIZE,
+                    SQUARE_SIZE,
+                    SQUARE_SIZE
+                );
+
+                // Add border glow effect
+                ctx.strokeStyle = 'rgba(100, 210, 255, 0.8)';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(
+                    selectedPiece.col * SQUARE_SIZE,
+                    selectedPiece.row * SQUARE_SIZE,
+                    SQUARE_SIZE,
+                    SQUARE_SIZE
+                );
+
+                // Highlight legal moves with cyan accents
+                for (const move of legalMoves) {
+                    ctx.fillStyle = 'rgba(100, 210, 255, 0.15)';
+                    ctx.fillRect(
+                        move.col * SQUARE_SIZE,
+                        move.row * SQUARE_SIZE,
+                        SQUARE_SIZE,
+                        SQUARE_SIZE
+                    );
+
+                    // Draw glowing circle for legal moves
+                    const centerX = move.col * SQUARE_SIZE + SQUARE_SIZE / 2;
+                    const centerY = move.row * SQUARE_SIZE + SQUARE_SIZE / 2;
+                    const radius = SQUARE_SIZE / 6;
+
+                    // Outer glow
+                    const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius * 2);
+                    gradient.addColorStop(0, 'rgba(100, 210, 255, 0.3)');
+                    gradient.addColorStop(1, 'rgba(100, 210, 255, 0)');
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, radius * 2, 0, 2 * Math.PI);
+                    ctx.fill();
+
+                    // Inner circle
+                    ctx.fillStyle = 'rgba(100, 210, 255, 0.8)';
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                    ctx.fill();
+
+                    // Border
+                    ctx.strokeStyle = 'rgba(10, 132, 255, 0.9)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // Draw pieces
+        function drawPieces() {
+            ctx.font = `bold ${SQUARE_SIZE * 0.7}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const piece = board[row][col];
+                    if (piece) {
+                        const symbol = PIECE_SYMBOLS[piece.color][piece.type];
+                        const x = col * SQUARE_SIZE + SQUARE_SIZE / 2;
+                        const y = row * SQUARE_SIZE + SQUARE_SIZE / 2;
+
+                        if (piece.color === COLORS.WHITE) {
+                            // White pieces with cyan glow
+                            ctx.shadowColor = 'rgba(100, 210, 255, 0.6)';
+                            ctx.shadowBlur = 15;
+                            ctx.fillStyle = '#f5f5f7';
+                            ctx.fillText(symbol, x, y);
+
+                            // Stroke for definition
+                            ctx.shadowBlur = 0;
+                            ctx.strokeStyle = 'rgba(10, 132, 255, 0.4)';
+                            ctx.lineWidth = 2;
+                            ctx.strokeText(symbol, x, y);
+                        } else {
+                            // Black pieces with subtle glow
+                            ctx.shadowColor = 'rgba(139, 92, 246, 0.5)';
+                            ctx.shadowBlur = 12;
+                            ctx.fillStyle = '#2d2d30';
+                            ctx.fillText(symbol, x, y);
+
+                            // Stroke for definition
+                            ctx.shadowBlur = 0;
+                            ctx.strokeStyle = 'rgba(139, 92, 246, 0.3)';
+                            ctx.lineWidth = 2;
+                            ctx.strokeText(symbol, x, y);
+                        }
+
+                        // Reset shadow
+                        ctx.shadowBlur = 0;
+                        ctx.shadowColor = 'transparent';
+                    }
+                }
+            }
+        }
+
+        // Get legal moves for a piece
+        function getLegalMoves(piece) {
+            const moves = [];
+            
+            switch (piece.type) {
+                case PIECES.PAWN:
+                    moves.push(...getPawnMoves(piece));
+                    break;
+                case PIECES.ROOK:
+                    moves.push(...getRookMoves(piece));
+                    break;
+                case PIECES.KNIGHT:
+                    moves.push(...getKnightMoves(piece));
+                    break;
+                case PIECES.BISHOP:
+                    moves.push(...getBishopMoves(piece));
+                    break;
+                case PIECES.QUEEN:
+                    moves.push(...getQueenMoves(piece));
+                    break;
+                case PIECES.KING:
+                    moves.push(...getKingMoves(piece));
+                    break;
+            }
+            
+            return moves;
+        }
+
+        function getPawnMoves(piece) {
+            const moves = [];
+            const direction = piece.color === COLORS.WHITE ? -1 : 1;
+            const startRow = piece.color === COLORS.WHITE ? 6 : 1;
+            
+            // Forward move
+            const newRow = piece.row + direction;
+            if (newRow >= 0 && newRow < BOARD_SIZE && !board[newRow][piece.col]) {
+                moves.push({ row: newRow, col: piece.col });
+                
+                // Double move from start
+                if (piece.row === startRow) {
+                    const doubleRow = piece.row + direction * 2;
+                    if (!board[doubleRow][piece.col]) {
+                        moves.push({ row: doubleRow, col: piece.col });
+                    }
+                }
+            }
+            
+            // Captures
+            for (const colOffset of [-1, 1]) {
+                const newCol = piece.col + colOffset;
+                if (newRow >= 0 && newRow < BOARD_SIZE && newCol >= 0 && newCol < BOARD_SIZE) {
+                    const target = board[newRow][newCol];
+                    if (target && target.color !== piece.color) {
+                        moves.push({ row: newRow, col: newCol });
+                    }
+                }
+            }
+            
+            return moves;
+        }
+
+        function getRookMoves(piece) {
+            const moves = [];
+            const directions = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+            
+            for (const [dRow, dCol] of directions) {
+                let row = piece.row + dRow;
+                let col = piece.col + dCol;
+                
+                while (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
+                    const target = board[row][col];
+                    if (!target) {
+                        moves.push({ row, col });
+                    } else {
+                        if (target.color !== piece.color) {
+                            moves.push({ row, col });
+                        }
+                        break;
+                    }
+                    row += dRow;
+                    col += dCol;
+                }
+            }
+            
+            return moves;
+        }
+
+        function getKnightMoves(piece) {
+            const moves = [];
+            const knightMoves = [
+                [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+                [1, -2], [1, 2], [2, -1], [2, 1]
+            ];
+            
+            for (const [dRow, dCol] of knightMoves) {
+                const row = piece.row + dRow;
+                const col = piece.col + dCol;
+                
+                if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
+                    const target = board[row][col];
+                    if (!target || target.color !== piece.color) {
+                        moves.push({ row, col });
+                    }
+                }
+            }
+            
+            return moves;
+        }
+
+        function getBishopMoves(piece) {
+            const moves = [];
+            const directions = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+            
+            for (const [dRow, dCol] of directions) {
+                let row = piece.row + dRow;
+                let col = piece.col + dCol;
+                
+                while (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
+                    const target = board[row][col];
+                    if (!target) {
+                        moves.push({ row, col });
+                    } else {
+                        if (target.color !== piece.color) {
+                            moves.push({ row, col });
+                        }
+                        break;
+                    }
+                    row += dRow;
+                    col += dCol;
+                }
+            }
+            
+            return moves;
+        }
+
+        function getQueenMoves(piece) {
+            return [...getRookMoves(piece), ...getBishopMoves(piece)];
+        }
+
+        function getKingMoves(piece) {
+            const moves = [];
+            const directions = [
+                [-1, -1], [-1, 0], [-1, 1],
+                [0, -1], [0, 1],
+                [1, -1], [1, 0], [1, 1]
+            ];
+            
+            for (const [dRow, dCol] of directions) {
+                const row = piece.row + dRow;
+                const col = piece.col + dCol;
+                
+                if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
+                    const target = board[row][col];
+                    if (!target || target.color !== piece.color) {
+                        moves.push({ row, col });
+                    }
+                }
+            }
+            
+            return moves;
+        }
+
+        // Find king of a given color
+        function findKing(color) {
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const piece = board[row][col];
+                    if (piece && piece.type === PIECES.KING && piece.color === color) {
+                        return piece;
+                    }
+                }
+            }
+            return null;
+        }
+
+        // Check if a square is under attack by opponent
+        function isSquareUnderAttack(row, col, byColor) {
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const piece = board[r][c];
+                    if (piece && piece.color === byColor) {
+                        const moves = getLegalMoves(piece);
+                        if (moves.some(move => move.row === row && move.col === col)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Check if king is in check
+        function isKingInCheck(color) {
+            const king = findKing(color);
+            if (!king) return false;
+
+            const opponentColor = color === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+            return isSquareUnderAttack(king.row, king.col, opponentColor);
+        }
+
+        // Check if it's checkmate
+        function isCheckmate(color) {
+            // Not checkmate if king is not in check
+            if (!isKingInCheck(color)) return false;
+
+            // Try all possible moves to see if any gets out of check
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const piece = board[row][col];
+                    if (piece && piece.color === color) {
+                        const moves = getLegalMoves(piece);
+
+                        for (const move of moves) {
+                            // Simulate the move
+                            const originalRow = piece.row;
+                            const originalCol = piece.col;
+                            const capturedPiece = board[move.row][move.col];
+
+                            board[piece.row][piece.col] = null;
+                            piece.row = move.row;
+                            piece.col = move.col;
+                            board[move.row][move.col] = piece;
+
+                            // Check if still in check
+                            const stillInCheck = isKingInCheck(color);
+
+                            // Undo the move
+                            board[move.row][move.col] = capturedPiece;
+                            piece.row = originalRow;
+                            piece.col = originalCol;
+                            board[originalRow][originalCol] = piece;
+
+                            // If this move gets us out of check, it's not checkmate
+                            if (!stillInCheck) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // No moves can get out of check - it's checkmate
+            return true;
+        }
+
+        // Move piece
+        function movePiece(piece, newRow, newCol) {
+            console.log('movePiece called - isMultiplayer:', isMultiplayer, 'gameRef:', gameRef, 'playerColor:', playerColor);
+            const capturedPiece = board[newRow][newCol];
+
+            // Clear old position
+            board[piece.row][piece.col] = null;
+
+            // Update piece position
+            piece.row = newRow;
+            piece.col = newCol;
+            piece.hasMoved = true;
+
+            // SHAPESHIFTER RULE: Transform into captured piece type
+            if (capturedPiece) {
+                piece.type = capturedPiece.type;
+            }
+
+            // Place piece in new position
+            board[newRow][newCol] = piece;
+
+            // Pawn promotion
+            if (piece.type === PIECES.PAWN) {
+                if ((piece.color === COLORS.WHITE && newRow === 0) ||
+                    (piece.color === COLORS.BLACK && newRow === 7)) {
+                    piece.type = PIECES.QUEEN;
+                }
+            }
+
+            // Switch turns
+            currentTurn = currentTurn === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+            updateTurnIndicator();
+
+            // Check for checkmate
+            if (isCheckmate(currentTurn)) {
+                const winner = currentTurn === COLORS.WHITE ? COLORS.BLACK : COLORS.WHITE;
+                const winnerName = winner.charAt(0).toUpperCase() + winner.slice(1);
+                setTimeout(() => {
+                    alert(`Checkmate! ${winnerName} wins!`);
+                    if (confirm('Play again?')) {
+                        resetGame();
+                    }
+                }, 100);
+            } else if (isKingInCheck(currentTurn)) {
+                // Just in check, not checkmate
+                const colorName = currentTurn.charAt(0).toUpperCase() + currentTurn.slice(1);
+                document.getElementById('turnIndicator').textContent = `${colorName}'s Turn - CHECK!`;
+            }
+
+            console.log('About to call syncGameState...');
+            // Sync with Firebase in multiplayer mode
+            syncGameState();
+        }
+
+        // Handle canvas click
+        canvas.addEventListener('click', (event) => {
+            // In multiplayer, only allow moves on your turn
+            if (isMultiplayer && playerColor !== currentTurn) {
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            const col = Math.floor(x / SQUARE_SIZE);
+            const row = Math.floor(y / SQUARE_SIZE);
+
+            if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) {
+                return;
+            }
+
+            // Check if clicking on a legal move
+            if (selectedPiece) {
+                const isLegalMove = legalMoves.some(move => move.row === row && move.col === col);
+                
+                if (isLegalMove) {
+                    movePiece(selectedPiece, row, col);
+                    selectedPiece = null;
+                    legalMoves = [];
+                    render();
+                    return;
+                }
+            }
+            
+            // Select a piece
+            const clickedPiece = board[row][col];
+            
+            if (clickedPiece && clickedPiece.color === currentTurn) {
+                selectedPiece = clickedPiece;
+                legalMoves = getLegalMoves(clickedPiece);
+            } else {
+                selectedPiece = null;
+                legalMoves = [];
+            }
+            
+            render();
+        });
+
+        // Update turn indicator
+        function updateTurnIndicator() {
+            const indicator = document.getElementById('turnIndicator');
+            indicator.textContent = `${currentTurn.charAt(0).toUpperCase() + currentTurn.slice(1)}'s Turn`;
+        }
+
+        // Render everything
+        function render() {
+            drawBoard();
+            drawPieces();
+        }
+
+        // Reset game
+        function resetGame() {
+            // Disconnect from multiplayer if active
+            if (isMultiplayer && gameRef) {
+                gameRef.off();
+                isMultiplayer = false;
+                playerColor = null;
+                gameId = null;
+                gameRef = null;
+            }
+            initBoard();
+            updateTurnIndicator();
+            render();
+        }
+
+        // ===== MULTIPLAYER FUNCTIONS =====
+
+        function openMultiplayerModal() {
+            if (!database) {
+                alert('Multiplayer requires Firebase. Using local mode only.');
+                return;
+            }
+            document.getElementById('multiplayerModal').classList.add('active');
+            showMenuScreen();
+        }
+
+        function closeModal() {
+            document.getElementById('multiplayerModal').classList.remove('active');
+        }
+
+        function showMenuScreen() {
+            document.getElementById('menuScreen').style.display = 'block';
+            document.getElementById('createScreen').style.display = 'none';
+            document.getElementById('joinScreen').style.display = 'none';
+        }
+
+        function showJoinScreen() {
+            document.getElementById('menuScreen').style.display = 'none';
+            document.getElementById('joinScreen').style.display = 'block';
+            document.getElementById('joinCodeInput').value = '';
+        }
+
+        function backToMenu() {
+            showMenuScreen();
+        }
+
+        function generateGameCode() {
+            return Math.random().toString(36).substring(2, 6).toUpperCase();
+        }
+
+        function createGame() {
+            if (!database) return;
+
+            gameId = generateGameCode();
+            playerColor = COLORS.WHITE;
+            isMultiplayer = true;
+
+            console.log('Creating game - gameId:', gameId, 'isMultiplayer:', isMultiplayer, 'playerColor:', playerColor);
+
+            // Show create screen
+            document.getElementById('menuScreen').style.display = 'none';
+            document.getElementById('createScreen').style.display = 'block';
+            document.getElementById('gameCode').textContent = gameId;
+
+            // Create game in Firebase
+            gameRef = database.ref('games/' + gameId);
+            console.log('gameRef created:', gameRef);
+
+            gameRef.set({
+                board: serializeBoard(),
+                currentTurn: currentTurn,
+                whitePlayer: 'connected',
+                blackPlayer: null,
+                createdAt: Date.now()
+            });
+
+            // Listen for opponent joining
+            gameRef.child('blackPlayer').on('value', (snapshot) => {
+                if (snapshot.val() === 'connected') {
+                    closeModal();
+                    alert('Opponent joined! You are White.');
+                    console.log('Opponent joined, calling setupGameSync()');
+                    setupGameSync();
+                }
+            });
+
+            // Reset and start game
+            initBoard();
+            render();
+        }
+
+        function joinGame() {
+            if (!database) return;
+
+            const code = document.getElementById('joinCodeInput').value.toUpperCase();
+            if (!code || code.length !== 4) {
+                alert('Please enter a valid 4-character code');
+                return;
+            }
+
+            gameId = code;
+            playerColor = COLORS.BLACK;
+            isMultiplayer = true;
+            gameRef = database.ref('games/' + gameId);
+
+            console.log('Joining game - gameId:', gameId, 'isMultiplayer:', isMultiplayer, 'playerColor:', playerColor);
+            console.log('gameRef created:', gameRef);
+
+            // Check if game exists
+            gameRef.once('value').then((snapshot) => {
+                if (!snapshot.exists()) {
+                    alert('Game not found. Please check the code.');
+                    return;
+                }
+
+                const gameData = snapshot.val();
+                if (gameData.blackPlayer) {
+                    alert('Game is full');
+                    return;
+                }
+
+                // Join the game
+                gameRef.update({ blackPlayer: 'connected' });
+
+                closeModal();
+                alert('Joined game! You are Black.');
+
+                console.log('Loading game state and setting up sync...');
+                // Load game state
+                loadGameState(gameData);
+                setupGameSync();
+            });
+        }
+
+        function cancelGame() {
+            if (gameRef) {
+                gameRef.remove();
+                gameRef = null;
+            }
+            isMultiplayer = false;
+            playerColor = null;
+            gameId = null;
+            closeModal();
+        }
+
+        function setupGameSync() {
+            if (!gameRef) return;
+
+            console.log('Setting up game sync listener...');
+
+            // Listen for board updates
+            gameRef.on('value', (snapshot) => {
+                console.log('Received update from Firebase:', snapshot.val());
+                const gameData = snapshot.val();
+                if (gameData) {
+                    console.log('Loading game state...');
+                    loadGameState(gameData);
+                }
+            });
+        }
+
+        function serializeBoard() {
+            const serialized = [];
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                serialized[row] = [];
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const piece = board[row][col];
+                    if (piece) {
+                        serialized[row][col] = {
+                            type: piece.type,
+                            color: piece.color,
+                            hasMoved: piece.hasMoved
+                        };
+                    } else {
+                        serialized[row][col] = null;
+                    }
+                }
+            }
+            return serialized;
+        }
+
+        function loadGameState(gameData) {
+            console.log('loadGameState called with:', gameData);
+
+            // Reconstruct board - handle Firebase's object/array conversion
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                if (!board[row]) {
+                    board[row] = [];
+                }
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    let pieceData = null;
+
+                    // Firebase may convert arrays to objects, so check both ways
+                    if (gameData.board && gameData.board[row] !== undefined && gameData.board[row] !== null) {
+                        pieceData = gameData.board[row][col];
+                    }
+
+                    if (pieceData && pieceData.type && pieceData.color) {
+                        board[row][col] = new Piece(
+                            pieceData.type,
+                            pieceData.color,
+                            row,
+                            col
+                        );
+                        board[row][col].hasMoved = pieceData.hasMoved || false;
+                    } else {
+                        board[row][col] = null;
+                    }
+                }
+            }
+
+            currentTurn = gameData.currentTurn;
+            selectedPiece = null;
+            legalMoves = [];
+            updateTurnIndicator();
+            render();
+        }
+
+        function syncGameState() {
+            if (!isMultiplayer || !gameRef) {
+                console.log('Not syncing - isMultiplayer:', isMultiplayer, 'gameRef:', gameRef);
+                return;
+            }
+
+            console.log('Syncing game state to Firebase...');
+            gameRef.update({
+                board: serializeBoard(),
+                currentTurn: currentTurn,
+                lastUpdated: Date.now()
+            }).then(() => {
+                console.log('Successfully synced to Firebase');
+            }).catch((error) => {
+                console.error('Error syncing to Firebase:', error);
+            });
+        }
+
+        // Initialize
+        initBoard();
+        updateTurnIndicator();
+        render();
+    </script>
+</body>
+</html>
